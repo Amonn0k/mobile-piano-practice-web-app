@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Piano practice</title>
+<meta name="claude:search" content="A piano practice app for a 61-key MIDI keyboard or a touch screen. It quizzes all 12 major and natural minor scales, major and minor chords, and note reading on a grand staff, turning correct notes green and wrong ones red. Yellow like a sheet music cover, with a black on-screen piano. Also: piano trainer, scale tutor, sight-reading flashcards.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5c531">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Piano">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f5c531'/%3E%3Cpath d='M10 14h14v36H10zM25 14h14v36H25zM40 14h14v36H40z' fill='%23fff'/%3E%3Cpath d='M19 14h10v22H19zM35 14h10v22H35z' fill='%23161311'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Old+Standard+TT:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5c531;--ink:#1a1510;--soft:#ffe08a;--line:#1a1510;--sel:#1a1510;--selink:#ffe9ab;
+--ok:#12803c;--bad:#cf1f2e;--next:#1b62c9;--lac:#161311}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#4a3a0c;--ink:#fff2cc;--soft:#64501a;--line:#d9bd68;--sel:#ffe08a;--selink:#241c06}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#4a3a0c;--ink:#fff2cc;--soft:#64501a;--line:#d9bd68;--sel:#ffe08a;--selink:#241c06}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2{font-family:"Old Standard TT",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+button,select{font:600 15px/1.2 Figtree,system-ui,sans-serif;color:inherit;touch-action:manipulation}
+button{cursor:pointer;min-height:44px;border:1.5px solid var(--line);background:transparent;border-radius:8px;padding:0 14px}
+button.main{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+select{font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--soft);padding:0 8px;max-width:100%}
+:focus-visible{outline:3px solid var(--next);outline-offset:2px}
+#app{min-height:100%;display:flex;flex-direction:column}
+header,nav,#ctl,#ask,#prog{width:100%;max-width:1240px;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;gap:8px;padding-top:8px}
+header h1{font-size:23px;margin-right:auto;white-space:nowrap}
+header button,nav button{white-space:nowrap}header button{padding:0 10px}
+#midi::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid currentColor;margin-right:7px}
+#midi.on::before{background:var(--ok);border-color:#fff;box-shadow:0 0 0 1.5px var(--ok)}
+nav{display:flex;gap:4px;border-bottom:1.5px solid var(--line)}
+nav button{flex:1;border:0;border-radius:0;padding:0 4px;border-bottom:4px solid transparent}
+nav button[aria-selected=true]{border-color:var(--ink)}
+#ctl{display:flex;flex-wrap:wrap;gap:6px 8px;padding-top:8px;align-items:center}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--selink)}
+.seg button:focus-visible{outline-offset:-4px}
+.tick{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:15px;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:var(--ink);margin:0}
+#ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding-block:6px 4px}
+#ask h2{font-size:clamp(25px,6.6vw,40px)}
+#msg{margin:0;grid-column:1/-1;min-height:46px;font-size:16px}
+#msg.ok,#msg.bad{font-weight:700}
+#msg.ok::before{content:"✓ "}#msg.bad::before{content:"✕ "}
+.acts{display:flex;gap:8px}
+#paper{flex:1 1 192px;min-height:192px;max-height:460px;background:#fffdf6;color:#1a1510;display:flex;justify-content:center}
+#staff{width:100%;height:100%;max-width:820px;display:block;margin:auto;max-height:440px}
+#staff text{font:700 13px Figtree,system-ui,sans-serif;text-anchor:middle}
+.kok{fill:var(--ok);stroke:var(--ok)}.kbad{fill:var(--bad);stroke:var(--bad)}.knext{fill:var(--next);stroke:var(--next)}.kink{fill:#1a1510;stroke:#1a1510}
+#staff text,#staff .g{stroke:none}
+#box{background:var(--lac);padding:0 0 max(8px,env(safe-area-inset-bottom,0px));color:#fff}
+#felt{height:6px;background:#8e1626}
+#view{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+#view::-webkit-scrollbar{display:none}
+#keys{position:relative;height:clamp(118px,19vh,220px);width:calc(var(--w)*36);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin-inline:auto}
+.k{position:absolute;top:0;touch-action:none;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-weight:700;line-height:1.1;-webkit-tap-highlight-color:transparent}
+.w{width:calc(var(--w) - 1.5px);height:100%;background:linear-gradient(#efe9da,#fffdf6 14%);border-radius:0 0 5px 5px;color:#1a1510;padding-bottom:7px;font-size:14px;box-shadow:inset 0 -5px 0 #d8d0bd}
+.b{width:calc(var(--w)*.62);height:62%;background:linear-gradient(90deg,#3c3630,#1b1714 25%,#1b1714 75%,#0b0908);border-radius:0 0 4px 4px;color:#fff;z-index:2;padding-bottom:7px;font-size:13px;box-shadow:inset 0 -6px 0 #39332d}
+.k small{font:600 13px Figtree,system-ui,sans-serif;color:#6d6455}
+.k i{font-style:normal;font-size:16px}
+.k.down{filter:brightness(.86)}
+.k.next{background:#a9ccff;color:#0b2f6b;box-shadow:inset 0 -5px 0 var(--next)}.b.next{background:#2a72dc;color:#fff}
+.k.ok{background:#1c9a4c;color:#fff;box-shadow:inset 0 -5px 0 #0c6630}
+.k.bad{background:#dc2c3b;color:#fff;box-shadow:inset 0 -5px 0 #97101d}
+.k.ok small,.k.bad small,.k.next small{color:inherit}
+.k:focus-visible{outline-offset:-4px;z-index:3}
+#nav{display:flex;gap:8px;align-items:center;padding:8px max(8px,env(safe-area-inset-right,0px)) 0;max-width:760px;margin:auto}
+#nav button{border-color:#7d7263;width:48px;padding:0;flex:none;font-size:20px}
+#map{position:relative;flex:1;height:44px;touch-action:none;cursor:grab}
+#map svg{position:absolute;inset:7px 0;width:100%;height:30px;display:block}
+#win{position:absolute;top:3px;bottom:3px;border:3px solid #f5c531;border-radius:5px}
+#prog{padding-block:18px 48px;flex:1}
+#prog h2{font-size:28px;margin:26px 0 4px}
+#prog p{margin:0 0 12px;max-width:68ch}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-bottom:1.5px solid var(--line);padding-bottom:16px}
+.sum b{display:block;font:700 clamp(32px,9vw,52px)/1 "Old Standard TT",Georgia,serif}
+.sum span{font-size:14px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.cells button{padding:8px 10px;text-align:left;background:var(--soft);border-color:transparent}
+.cells button.full{background:var(--ok);color:#fff}
+.cells strong{display:block;font-size:17px;margin-bottom:4px}
+.cells span{display:block;font-size:13px;font-weight:600}
+.dots{letter-spacing:2px}
+dialog{border:0;border-radius:12px;background:var(--bg);color:var(--ink);max-width:min(560px,calc(100vw - 24px));max-height:88vh;overflow:auto;padding:20px;box-shadow:0 12px 50px #0009}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:28px;margin-bottom:10px}dialog h3{margin:18px 0 4px;font-size:17px}dialog p{margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+@media(min-width:760px){#ctl{padding-top:14px}#msg{min-height:26px}header h1{font-size:32px}}
+@media(max-height:480px) and (orientation:landscape){
+ header{padding-top:0;height:42px;justify-content:flex-end}header h1{display:none}
+ nav{position:absolute;top:0;left:0;margin:0;width:calc(100% - 220px);border:0}
+ #left button,#left select,#left .tick,header button,nav button{min-height:38px}#msg{min-height:24px;font-size:15px}#prog{padding-top:12px}
+ #play{border-top:1.5px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1}
+ #left{padding-bottom:4px}#ctl,#ask{padding-block:5px}#ask h2{font-size:23px}
+ #paper{min-height:0;height:100%;max-height:none;contain:size}
+ #box{grid-column:1/-1}#keys{height:100px}#nav{padding-top:4px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>Piano practice</h1><button id="midi" aria-label="Connect MIDI keyboard">Connect</button><button id="gear">Settings</button></header>
+<nav role="tablist" aria-label="Practice type">
+<button role="tab" data-tab="scale">Scales</button><button role="tab" data-tab="chord">Chords</button><button role="tab" data-tab="read">Read notes</button><button role="tab" data-tab="prog">Progress</button>
+</nav>
+<main id="play" style="flex:1;display:flex;flex-direction:column">
+ <div id="left">
+ <div id="ctl">
+  <div class="seg" id="mode" role="group" aria-label="Mode"><button data-v="show">Show me</button><button data-v="quiz">Quiz me</button></div>
+  <div class="seg" id="hand" role="group" aria-label="Hand"><button data-v="L">Left</button><button data-v="R">Right</button></div>
+  <select id="pick" aria-label="What to practise"></select>
+  <select id="level" aria-label="Which notes to read"><option value="1">C position (C to G)</option><option value="2">Notes on the staff</option><option value="3">All 61 keys, C2 to C7</option></select>
+  <label class="tick" id="accWrap"><input type="checkbox" id="acc">Sharps and flats</label>
+  <label class="tick"><input type="checkbox" id="beg">Beginner</label>
+ </div>
+ <div id="ask"><h2 id="title"></h2><div class="acts"><button id="hint">Hint</button><button id="next" class="main">Skip</button></div><p id="msg" role="status"></p></div>
+ </div>
+ <div id="paper"><svg id="staff" role="img" aria-label="Grand staff"></svg></div>
+ <div id="box"><div id="felt"></div><div id="view"><div id="keys" role="group" aria-label="Piano, 61 keys. Arrow keys move, Enter plays."></div></div>
+  <div id="nav"><button id="dn" aria-label="Move view one octave lower">‹</button><div id="map" aria-hidden="true"></div><button id="up" aria-label="Move view one octave higher">›</button></div></div>
+</main>
+<section id="prog" hidden></section>
+</div>
+<dialog id="set" aria-labelledby="seth">
+ <h2 id="seth">Settings and help</h2>
+ <div class="row"><label for="snd"><b>App sound</b></label><select id="snd"><option value="all">Touch and keyboard</option><option value="touch">Touch only</option><option value="off">Off</option></select></div>
+ <p>Choose “Touch only” if your keyboard already makes its own sound.</p>
+ <h3>Connecting your keyboard</h3>
+ <p id="midihelp"></p>
+ <p>On an Android phone, open this app in Chrome, join the phone to the keyboard’s USB port (you may need a USB OTG adapter), tap Connect, then tap Allow. If your phone asks what to use USB for, choose MIDI.</p>
+ <p>On an iPhone or iPad, Safari and Chrome cannot use MIDI keyboards. The on-screen piano works fully by touch.</p>
+ <h3>How answers are checked</h3>
+ <p>Scales go up one octave, one note at a time. You can start in a different octave. Chord notes can be played together or one by one, in any octave and any order. In note reading, the exact key counts.</p>
+ <h3>Finger numbers</h3>
+ <p>Thumb is 1, index 2, middle 3, ring 4, little finger 5, on both hands.</p>
+ <h3>Your progress</h3>
+ <p>It is saved in this browser on this device. Clearing your browser data removes it.</p>
+ <div class="row"><button id="wipe">Erase progress</button><button id="close" class="main">Done</button></div>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i);
+const G={"treble": "M376 415C374 427 376 428 382 434C398 449 419 470 438 491C522 583 572 702 572 815C572 902 548 988 507 1048C492 1070 466 1098 455 1098C441 1098 410 1072 390 1050C316 968 292 843 292 739C292 681 299 616 306 575C308 563 309 561 297 551C233 498 164 437 112 373C43 287 0 194 0 87C0 -87 119 -252 364 -252C387 -252 413 -250 433 -246C444 -244 446 -243 448 -255C460 -322 475 -409 475 -456C475 -604 375 -622 316 -622C262 -622 236 -606 236 -593C236 -586 245 -583 268 -576C299 -567 335 -540 335 -482C335 -427 300 -380 239 -380C172 -380 132 -433 132 -495C132 -560 171 -658 322 -658C389 -658 519 -628 519 -458C519 -401 501 -306 490 -244C488 -232 489 -233 503 -227C604 -187 671 -102 671 11C671 139 577 252 430 252C404 252 404 252 401 270ZM470 943C503 943 530 916 530 861C530 792 497 728 419 650C403 634 379 611 356 591C349 585 345 586 343 599C339 625 337 659 337 691C337 847 409 943 470 943ZM361 262C364 243 364 244 346 238C258 208 201 129 201 44C201 -46 248 -110 316 -133C324 -136 336 -139 343 -139C351 -139 355 -134 355 -128C355 -121 347 -118 340 -115C298 -97 268 -54 268 -8C268 49 307 92 368 109C384 113 386 112 388 101L438 -197C440 -208 439 -208 424 -211C408 -214 388 -216 368 -216C193 -216 80 -119 80 20C80 79 90 158 173 252C233 319 279 356 326 394C336 402 338 401 340 390ZM430 103C428 115 429 118 441 117C522 110 589 42 589 -46C589 -109 551 -160 495 -188C483 -194 481 -194 479 -182Z", "bass": "M252 262C78 262 0 135 0 39C0 -41 42 -110 123 -110C186 -110 229 -66 229 -4C229 60 182 100 133 100C106 100 96 93 83 93C70 93 67 101 67 111C67 151 127 224 229 224C335 224 381 120 381 -37C381 -140 359 -260 297 -356C237 -449 134 -534 10 -605C1 -610 -5 -615 -5 -623C-5 -629 -1 -635 8 -635C13 -635 19 -633 25 -630C158 -565 286 -489 392 -375C479 -281 531 -159 531 -28C531 146 425 262 252 262ZM629 180C598 180 574 156 574 125C574 94 598 70 629 70C660 70 684 94 684 125C684 156 660 180 629 180ZM630 -71C599 -71 576 -94 576 -125C576 -156 599 -179 630 -179C661 -179 684 -156 684 -125C684 -94 661 -71 630 -71Z", "flat": "M12 -170C15 -174 18 -175 21 -175C24 -175 27 -173 27 -173C57 -156 81 -129 106 -112C195 -50 226 11 226 57C226 114 182 150 136 153C129 153 122 152 115 150C104 147 92 143 81 136C75 131 64 122 59 122C57 122 56 122 54 123C47 126 43 133 43 140C44 162 50 402 50 422C50 433 41 439 31 439C17 439 1 429 0 411C0 411 4 -160 12 -170ZM47 -81C47 -81 44 -21 44 19C44 35 45 47 46 51C50 63 76 85 90 93C99 98 108 100 116 100C126 100 135 96 141 89C151 78 157 61 157 42C157 24 152 3 140 -18C127 -42 98 -74 68 -93C64 -95 61 -96 58 -96C49 -96 47 -86 47 -81Z", "nat": "M141 181C139 181 138 180 137 180C137 180 73 157 47 157C41 157 37 158 37 162V329C37 336 31 341 25 341H12C5 341 0 336 0 329V-186C0 -192 3 -195 8 -195C9 -195 11 -194 12 -194C12 -194 14 -194 15 -193C29 -187 85 -163 114 -163C124 -163 131 -166 131 -174V-323C131 -330 136 -335 143 -335H156C162 -335 168 -330 168 -323V179C168 184 164 187 160 187C159 187 157 187 156 186ZM37 39C37 53 98 79 122 79C128 79 131 78 131 74V-29C131 -47 74 -70 49 -70C42 -70 37 -68 37 -64Z", "sharp": "M237 118C244 121 249 129 249 135V206C249 211 246 214 242 214C240 214 239 214 237 213C237 213 217 205 212 204C205 204 198 209 198 217V339C198 345 192 350 184 350C174 350 168 345 168 339V209C167 199 164 186 155 180C143 173 109 159 92 155C83 155 80 167 80 175V295C80 301 73 306 66 306C56 306 50 301 50 295V160C50 146 44 136 38 133C32 130 12 122 12 122C5 120 0 112 0 106V35C0 29 3 26 8 26C9 26 11 27 12 27C12 27 27 33 34 37C35 37 36 38 37 38C44 38 50 28 50 20V-79C50 -90 45 -99 39 -102C33 -104 12 -113 12 -113C5 -115 0 -123 0 -129V-200C0 -206 3 -209 8 -209C9 -209 11 -208 12 -208C12 -208 26 -202 35 -199C36 -198 37 -198 38 -198C45 -198 50 -209 50 -214V-337C50 -343 56 -348 63 -348C73 -348 80 -343 80 -337V-198C80 -185 85 -178 90 -176L151 -151C152 -151 154 -150 155 -150C163 -150 168 -162 168 -168V-293C168 -299 174 -304 181 -304C192 -304 198 -299 198 -293V-151C198 -143 202 -131 209 -128C216 -125 237 -117 237 -117C244 -114 249 -106 249 -100V-29C249 -24 246 -21 242 -21C240 -21 239 -21 237 -22L211 -32C205 -32 198 -26 198 -14V79C198 86 203 105 211 108ZM168 -45C162 -65 115 -85 92 -85C86 -85 81 -83 80 -80C78 -76 77 -54 77 -30C77 1 78 36 80 44C82 61 128 82 153 82C160 82 166 80 168 76C170 71 172 46 172 19C172 -8 170 -36 168 -45Z", "head": "M97 -125C186 -125 295 -43 295 42C295 93 255 125 198 125C88 125 0 44 0 -42C0 -94 43 -125 97 -125Z"};
+
+/* ---------- music theory ---------- */
+// A note is {d, acc, m}: d = octave*7 + letter (C=0), acc = -1/0/+1, m = MIDI number (middle C, C4, is 60).
+const LET='CDEFGAB',PC=[0,2,4,5,7,9,11],LO=36,HI=96;
+const nat=d=>12*(Math.floor(d/7)+1)+PC[d%7];
+const sign=a=>['♭','','♯'][a+1];
+const nm=n=>LET[n.d%7]+sign(n.acc);
+const full=n=>nm(n)+Math.floor(n.d/7);
+const STEPS={maj:[0,2,4,5,7,9,11,12],min:[0,2,3,5,7,8,10,12]};
+// Fingerings for one octave upward: right hand, left hand.
+const KEYS={
+maj:{C:['12312345','54321321'],G:['12312345','54321321'],D:['12312345','54321321'],A:['12312345','54321321'],E:['12312345','54321321'],B:['12312345','43214321'],
+'F#':['23412312','43213214'],Db:['23123412','32143213'],Ab:['34123123','32143213'],Eb:['31234123','32143213'],Bb:['21231234','32143213'],F:['12341234','54321321']},
+min:{A:['12312345','54321321'],E:['12312345','54321321'],B:['12312345','43214321'],'F#':['34123123','43213214'],'C#':['34123123','32143213'],'G#':['34123123','32132143'],
+Eb:['31234123','21432132'],Bb:['21231234','21321432'],F:['12341234','54321321'],C:['12312345','54321321'],G:['12312345','54321321'],D:['12312345','54321321']}};
+const BEG={maj:['C','F','G'],min:['A','D','E']};
+const pretty=r=>r.replace('#','♯').replace('b','♭');
+const short=(r,q)=>pretty(r)+(q==='min'?'m':'');
+const long=(r,q)=>pretty(r)+(q==='min'?' minor':' major');
+function build(kind,r,q,hand){
+  const l=LET.indexOf(r[0]),a=r[1]==='#'?1:r[1]==='b'?-1:0;
+  const oct=hand==='R'?4:l>=2&&!(l===2&&a<0)?2:3;
+  const d0=oct*7+l,m0=nat(d0)+a,scale=STEPS[q].map((s,i)=>({d:d0+i,m:m0+s,acc:m0+s-nat(d0+i)}));
+  if(kind==='scale'){const f=KEYS[q][r][hand==='R'?0:1];scale.forEach((n,i)=>n.f=f[i]);return scale}
+  return [0,2,4].map((i,j)=>({...scale[i],f:(hand==='R'?'135':'531')[j]}));
+}
+const sigOf=(r,q)=>build('scale',r,q,'R').slice(0,7).reduce((s,n)=>s+n.acc,0);
+const SH=[3,0,4,1,5,2,6];
+const inSig=(l,s)=>s>0?+SH.slice(0,s).includes(l):s<0?-SH.slice(7+s).includes(l):0;
+function spell(m,flat){
+  const pc=m%12,o=Math.floor(m/12)-1,i=PC.indexOf(pc);
+  if(i>=0)return{d:o*7+i,acc:0,m};
+  const j=PC.indexOf(pc-1);return flat?{d:o*7+j+1,acc:-1,m}:{d:o*7+j,acc:1,m};
+}
+
+/* ---------- saved state ---------- */
+const KEY='piano-practice-v1';
+let S={tab:'scale',mode:'show',hand:'R',beg:true,level:'1',acc:false,snd:'all',pick:{scale:'mix',chord:'mix'},items:{},notes:{},streak:0,best:0,rounds:0};
+let canSave=true;
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object')S={...S,...o,pick:{...S.pick,...o.pick},items:{...o.items},notes:{...o.notes}}}catch(e){canSave=false}
+if(!['scale','chord','read','prog'].includes(S.tab))S.tab='scale';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}};
+
+/* ---------- sound ---------- */
+let ac;const voices=new Map();
+function wake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+for(const e of['pointerdown','pointerup','keydown'])addEventListener(e,wake,true);
+function tone(m,v){
+  if(!ac||ac.state!=='running')return;
+  hush(m);const t=ac.currentTime,g=ac.createGain(),f=440*2**((m-69)/12),len=Math.max(.7,3.4-(m-36)/26);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09+.2*v,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+len);g.connect(ac.destination);
+  const os=[[1,1,'triangle'],[2,.32,'sine'],[3,.13,'sine'],[4.01,.06,'sine']].map(([k,a,type])=>{const o=ac.createOscillator(),h=ac.createGain();o.type=type;o.frequency.value=f*k;
+    h.gain.setValueAtTime(a,t);h.gain.exponentialRampToValueAtTime(a*.15,t+len/k);o.connect(h).connect(g);o.start(t);o.stop(t+len);return o});
+  voices.set(m,{g,os});
+}
+function hush(m){const v=voices.get(m);if(!v)return;voices.delete(m);const t=ac.currentTime;
+  try{v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,.07);v.os.forEach(o=>o.stop(t+.5))}catch(e){}}
+
+/* ---------- questions ---------- */
+let Q,timer,last='',marks=new Map(),badTimer;
+const pool=()=>['maj','min'].flatMap(q=>(S.beg?BEG[q]:Object.keys(KEYS[q])).map(r=>r+':'+q));
+const weight=st=>!st?3:st.run>=3?.6:st.run?1.6:3;
+function choose(list,w){
+  const l=list.length>1?list.filter(x=>x!==last):list;let t=l.reduce((s,x)=>s+w(x),0)*Math.random();
+  for(const x of l)if((t-=w(x))<=0)return last=x;return last=l[l.length-1];
+}
+function readPool(){
+  const lv=S.beg?1:+S.level,acc=!S.beg&&S.acc,R=S.hand==='R';
+  // Both halves of the staff stay in play at level 3; the hand picks the clef below that.
+  const [a,b]=lv===1?(R?[28,32]:[21,25]):lv===2?(R?[30,38]:[18,26]):[14,49];
+  const out=[];for(let d=a;d<=b;d++)for(const k of acc?[-1,0,1]:[0]){const m=nat(d)+k;if(m>=LO&&m<=HI&&(!k||PC.indexOf(m%12)<0))out.push({d,acc:k,m,f:lv===1&&!k?String(R?d-27:26-d):''})}
+  return out;
+}
+function ask(){
+  clearTimeout(timer);clearTimeout(badTimer);marks.clear();
+  const t=S.tab;if(t==='prog')return;
+  Q={t,i:0,got:new Set(),wrong:0,hint:0,bad:null,done:false,sig:0};
+  if(t==='read'){
+    const p=readPool(),id=choose(p.map(full),x=>{const s=S.notes[x];return !s?3:.5+4*(1-s.ok/s.n)});
+    Q.notes=[p.find(n=>full(n)===id)];Q.id=id;Q.title='Play this note';
+    say('Find the key for the note on the staff.');
+    const m=Q.notes[0].m;
+    const lv=S.beg?1:+S.level;view(lv===3?(m>=60?60:36):S.hand==='R'?(lv===1?60:64):lv===1?48:41);
+  }else{
+    const p=pool();let k=S.pick[t];if(k!=='mix'&&!p.includes(k))k=S.pick[t]='mix';
+    if(k==='mix')k=choose(p,x=>weight(S.items[t+':'+x+':'+S.hand]));
+    const [r,q]=k.split(':');
+    Object.assign(Q,{id:t+':'+k+':'+S.hand,r,q,notes:build(t,r,q,S.hand),sig:sigOf(r,q),title:long(r,q)+(t==='scale'?' scale':' chord')});
+    const h=S.hand==='R'?'right':'left';
+    if(S.mode==='show')say(t==='scale'?`Follow the blue key with your ${h} hand. Numbers are fingers.`:`Play the three blue keys with your ${h} hand. Numbers are fingers.`);
+    else say(t==='scale'?`Play it going up from ${nm(Q.notes[0])}, ${h} hand.`:`Play its three notes, ${h} hand.`);
+    view(Q.notes[0].m);
+  }
+  $('title').textContent=Q.title;$('next').textContent='Skip';$('hint').disabled=Q.t!=='read'&&S.mode==='show';
+  draw();
+}
+const shown=()=>Q.t!=='read'&&(S.mode==='show'||Q.hint>=2);
+function say(t,c=''){$('msg').className=c;$('msg').textContent=t}
+const missing=()=>Q.notes.filter(n=>!Q.got.has(n.m%12));
+const want=()=>Q.done?[]:Q.t==='chord'?missing():[Q.notes[Q.i]];
+
+function hint(){
+  if(Q.done)return;
+  Q.used=true;Q.hint=Q.t==='read'?1:Math.min(2,Q.hint+1);
+  const n=want()[0],f=n.f?`, finger ${n.f}`:'';
+  if(Q.hint===1)say(Q.t==='read'?`It’s ${full(n)}${f}. The key is blue.`:`Next is ${nm(n)}${f}. Tap Hint again to see every note.`);
+  else say('Here is every note, with finger numbers.');
+  reveal(n.m);draw();
+}
+function press(m){
+  if(!Q||S.tab==='prog')return;
+  if(Q.done){marks.set(m,marks.get(m)||'');draw();return}
+  Q.bad=null;for(const [k,v] of marks)if(v==='bad')marks.delete(k);
+  let ok,n;
+  if(Q.t==='chord'){n=Q.notes.find(x=>x.m%12===m%12);ok=!!n;if(ok)Q.got.add(m%12)}
+  else{
+    n=Q.notes[Q.i];
+    const by=m-n.m;
+    // A scale may be started in another octave if all of it still fits on 61 keys.
+    if(Q.t==='scale'&&Q.i===0&&by&&by%12===0&&Q.notes.every(x=>x.m+by>=LO&&x.m+by<=HI))Q.notes.forEach(x=>{x.m+=by;x.d+=by/12*7});
+    ok=m===n.m;if(ok)Q.i++;
+  }
+  if(ok){
+    marks.set(m,'ok');if(Q.hint===1)Q.hint=0;
+    if(Q.t==='chord'?!missing().length:Q.i>=Q.notes.length)finish();
+    else{const w=want();say(shown()&&Q.t==='scale'?`${nm(n)}. Next: ${nm(w[0])}, finger ${w[0].f}.`:Q.t==='chord'?`${nm(n)} is right. ${w.length} more to find.`:`${nm(n)} is right. ${Q.i} of ${Q.notes.length}.`,'ok');if(S.mode==='show'&&Q.t==='scale')reveal(w[0].m)}
+  }else{
+    Q.wrong++;marks.set(m,'bad');
+    const near=Q.notes.find(x=>x.m===m),w=near?{...near}:spell(m,Q.t==='read'?Q.notes[0].acc<0:Q.sig<0);Q.bad=w;
+    say(Q.t==='chord'?`${nm(w)} is not in this chord. Try another key.`:`That was ${full(w)}. Try ${n.m>m?'higher, to the right':'lower, to the left'}.`,'bad');
+    clearTimeout(badTimer);badTimer=setTimeout(()=>{Q.bad=null;for(const [k,v] of marks)if(v==='bad')marks.delete(k);draw()},1400);
+  }
+  draw();
+}
+function finish(){
+  Q.done=true;const clean=!Q.wrong&&!Q.used,quiz=Q.t==='read'||S.mode==='quiz';
+  if(quiz){S.rounds++;S.streak=clean?S.streak+1:0;S.best=Math.max(S.best,S.streak)}
+  if(Q.t==='read'){const s=S.notes[Q.id]=S.notes[Q.id]||{n:0,ok:0};s.n++;if(clean)s.ok++}
+  else if(quiz){const s=S.items[Q.id]=S.items[Q.id]||{n:0,run:0};s.n++;s.run=clean?s.run+1:0}
+  save();
+  const st=S.items[Q.id],nx=Q.t==='read'?full(Q.notes[0]):Q.title.replace(/ (scale|chord)$/,'');
+  say(!quiz?`That’s ${nx}. Now try it in Quiz me.`:!clean?`${nx} finished. Play it with no mistakes or hints to earn a dot.`.replace(Q.t==='read'?/ Play it.*/:/$^/,''):Q.t==='read'?`Yes, ${nx}. ${S.streak} right in a row.`:st.run>=3?`${nx} learned: ${st.run} clean rounds in a row.`:`Clean round. ${st.run} of 3 to learn ${nx}.`,'ok');
+  $('next').textContent='Next';$('hint').disabled=true;
+  timer=setTimeout(ask,Q.t==='read'?1100:3200);
+}
+
+/* ---------- staff ---------- */
+// Five units per step. Treble top line is F5 (d 38), bass top line is A3 (d 26).
+const TT=62,TB=186;
+const isBass=n=>Q.t==='read'?n.d<28||(n.d===28&&S.hand==='L'):Q.notes[0].m<54;
+const yOf=(d,b)=>b?TB+(26-d)*5:TT+(38-d)*5;
+const gl=(k,x,y,c='kink')=>`<path class="g ${c}" transform="translate(${x} ${y}) scale(.04 -.04)" d="${G[k]}"/>`;
+const accG=a=>a<0?'flat':a>0?'sharp':'nat';
+function noteSvg(n,x,b,c,sig,ax=0,up){
+  const y=yOf(n.d,b),[top,bot]=b?[26,18]:[38,30];let s='';
+  for(let d=top+2;d<=n.d;d+=2)s+=`<path d="M${x-10} ${yOf(d,b)}h20" stroke="#1a1510" stroke-width="1.3"/>`;
+  for(let d=bot-2;d>=n.d;d-=2)s+=`<path d="M${x-10} ${yOf(d,b)}h20" stroke="#1a1510" stroke-width="1.3"/>`;
+  if(n.acc!==inSig(n.d%7,sig))s+=gl(accG(n.acc),x-17-ax,y,c);
+  up=up??n.d<top-4;
+  return s+gl('head',x-5.9,y,c)+`<path class="${c}" stroke-width="1.3" d="M${up?x+5.2:x-5.2} ${y}v${up?-34:34}"/>`;
+}
+function draw(){
+  if(!Q)return;
+  const N=Q.notes,all=shown()||Q.done,b=isBass(N[0]),sig=Q.t==='scale'&&all?Q.sig:0,w=want();
+  let s='';
+  for(const t of[TT,TB])for(let i=0;i<5;i++)s+=`<path d="M14 ${t+i*10}H352" stroke="#1a1510" stroke-width="1"/>`;
+  s+=`<path d="M14 ${TT}V${TB+40}M352 ${TT}V${TB+40}" stroke="#1a1510" stroke-width="1.4"/><path d="M8 ${TT}V${TB+40}" stroke="#1a1510" stroke-width="4"/>`;
+  s+=gl('treble',19,TT+30)+gl('bass',19,TB+10);
+  const pos=sig>0?[38,35,39,36,33,37,34]:[34,37,33,36,32,35,31];
+  for(let i=0;i<Math.abs(sig);i++)s+=gl(sig>0?'sharp':'flat',55+i*9,yOf(pos[i],0))+gl(sig>0?'sharp':'flat',55+i*9,yOf(pos[i]-14,1));
+  const xs=N.map((n,i)=>Q.t==='scale'?132+i*29:200);
+  const isOk=(n,i)=>Q.t==='chord'?Q.got.has(n.m%12):i<Q.i;
+  const vis=[];
+  N.forEach((n,i)=>{const o=isOk(n,i),nx=w.includes(n)&&(Q.hint===1?n===w[0]:shown()&&Q.t==='scale');
+    if(o||all||nx||Q.t==='read')vis.push({n,i,x:xs[i],c:o?'kok':nx?'knext':'kink'})});
+  const up=Q.t==='chord'?N[1].d<(b?22:34):undefined;
+  vis.forEach(v=>s+=Q.bad&&Q.t==='scale'&&v.i===Q.i?'':noteSvg(v.n,v.x,b,v.c,sig,Q.t==='chord'&&v.i%2?11:0,up));
+  if(Q.bad){const x=Q.t==='scale'?xs[Math.min(Q.i,7)]:240,bb=Q.t==='scale'?b:Q.t==='chord'?(Math.abs(Q.bad.m-N[1].m)<13?b:Q.bad.m<60):Q.bad.d===28?b:Q.bad.d<28;s+=noteSvg(Q.bad,x,bb,'kbad',sig)}
+  // names and finger numbers sit between the two staves
+  const lab=Q.t==='read'?(Q.hint||Q.done?vis:[]):vis;
+  if(lab.length){const ys=N.map(n=>yOf(n.d,b)),y0=b?Math.min(144,Math.min(...ys)-24):Math.max(134,Math.max(...ys)+20);
+    if(Q.t==='chord')s+=`<rect x="140" y="${y0-13}" width="120" height="32" fill="#fffdf6"/>`;
+    lab.forEach(v=>{const x=Q.t==='chord'?160+v.i*40:v.x;s+=`<text class="${v.c}" x="${x}" y="${y0}">${Q.t==='read'?full(v.n):nm(v.n)}</text><text class="${v.c}" x="${x}" y="${y0+15}">${v.n.f||''}</text>`});
+    s+=lab.some(v=>v.n.f)?`<text x="${Q.t==='scale'?84:Q.t==='chord'?108:150}" y="${y0+15}" style="font-weight:600">Finger</text>`:''}
+  const ys=[...N.map(n=>yOf(n.d,b)),Q.bad&&Q.t!=='chord'?yOf(Q.bad.d,Q.t==='scale'?b:Q.bad.d<28):TT];
+  const y1=Math.min(30,Math.min(...ys)-14),y2=Math.max(242,Math.max(...ys)+14);
+  $('staff').setAttribute('viewBox',`0 ${y1} 360 ${y2-y1}`);$('staff').innerHTML=s;
+  $('staff').setAttribute('aria-label','Grand staff, '+(b?'bass':'treble')+' clef. '+(vis.length&&Q.t!=='read'?'Showing '+vis.map(v=>nm(v.n)).join(', '):''));
+  paint();
+}
+
+/* ---------- on-screen piano ---------- */
+const keyEl=new Map(),wx=new Map(),held=new Map();let cur=60,W=40;
+{let wi=0,h='';
+ for(let m=LO;m<=HI;m++){const white=PC.includes(m%12);const p=white?wi:wi-.31;wx.set(m,white?wi:wi-.5);if(white)wi++;
+  h+=`<div class="k ${white?'w':'b'}" role="button" tabindex="${m===60?0:-1}" data-m="${m}" style="left:calc(var(--w)*${p})"></div>`}
+ $('keys').innerHTML=h;document.querySelectorAll('.k').forEach(e=>keyEl.set(+e.dataset.m,e));
+ let v='';for(const [m,x] of wx)v+=PC.includes(m%12)?`<rect x="${x*10+.6}" width="8.8" height="30" fill="${m===60?'#f5c531':'#fffdf6'}"/>`:'';
+ for(const [m,x] of wx)if(!PC.includes(m%12))v+=`<rect x="${x*10+2}" width="6" height="18" fill="#161311"/>`;
+ $('map').innerHTML=`<svg viewBox="0 0 360 30" preserveAspectRatio="none">${v}</svg><div id="win"></div>`}
+function paint(){
+  const w=want(),all=shown(),nx=new Map();
+  if(Q.t==='chord'){if(all)Q.notes.forEach(n=>!Q.got.has(n.m%12)&&nx.set(n.m,n));else if(Q.hint===1&&w[0])nx.set(w[0].m,w[0])}
+  else if(w[0]&&(all||Q.hint))nx.set(w[0].m,w[0]);
+  for(const [m,e] of keyEl){
+    const k=marks.get(m),n=nx.get(m),kn=k==='ok'?Q.notes.find(x=>x.m===m):null;
+    e.className='k '+(PC.includes(m%12)?'w':'b')+(k?' '+k:n?' next':'')+(held.has(m)?' down':'');
+    const s=k==='bad'?'<i>✕</i>':n?`${nm(n)}<i>${n.f||''}</i>`:kn?nm(kn):m%12===0?`<small>C${m/12-1}</small>`:'';
+    if(e._s!==s)e.innerHTML=e._s=s;
+    e.setAttribute('aria-label',full(spell(m,false))+(k==='ok'?', correct':k==='bad'?', wrong':n?', play this':''));
+  }
+}
+function down(m,src,v=.7){
+  if(m<LO||m>HI){say('That key is outside C2 to C7. Check your keyboard’s octave buttons.','bad');return}
+  if(held.has(m)){held.get(m).add(src);return}
+  held.set(m,new Set([src]));
+  if(S.snd==='all'||(S.snd==='touch'&&src!=='midi'))tone(m,v);
+  if($('set').open){paint();return}
+  if(src==='midi'&&S.tab!=='prog')reveal(m);
+  press(m);
+}
+function up(m,src){const h=held.get(m);if(!h)return;h.delete(src);if(h.size)return;held.delete(m);hush(m);if(marks.get(m)==='')marks.delete(m);if(Q)paint()}
+const ptr=new Map(),K=$('keys');
+K.addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k||e.button)return;e.preventDefault();wake();const m=+k.dataset.m;ptr.set(e.pointerId,m);down(m,'p'+e.pointerId)});
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{const m=ptr.get(e.pointerId);if(m!=null){ptr.delete(e.pointerId);up(m,'p'+e.pointerId)}});
+K.addEventListener('contextmenu',e=>e.preventDefault());
+// Screen readers send a click with no pointer; play a short note for it.
+K.addEventListener('click',e=>{const k=e.target.closest('.k');if(k&&e.detail===0){const m=+k.dataset.m;down(m,'c');setTimeout(()=>up(m,'c'),250)}});
+K.addEventListener('keydown',e=>{const s={ArrowRight:1,ArrowLeft:-1,ArrowUp:12,ArrowDown:-12}[e.key];
+  if(s){e.preventDefault();const m=Math.min(HI,Math.max(LO,cur+s));keyEl.get(cur).tabIndex=-1;cur=m;keyEl.get(m).tabIndex=0;keyEl.get(m).focus()}
+  else if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();down(cur,'kb')}});
+K.addEventListener('focusin',e=>{const k=e.target.closest('.k');if(k){keyEl.get(cur).tabIndex=-1;cur=+k.dataset.m;k.tabIndex=0}});
+addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' ')for(const [m,h] of[...held])if(h.has('kb'))up(m,'kb')});
+addEventListener('blur',()=>{ptr.clear();for(const [m,h] of[...held])for(const s of[...h])if(s!=='midi')up(m,s)});
+
+const V=$('view');let anchor=60;
+function size(){const c=V.clientWidth;if(!c)return;W=c/36>=28?Math.min(c/36,46):Math.min(46,Math.max(36,c/9));document.documentElement.style.setProperty('--w',W+'px');$('nav').hidden=W*36<=c+1;view(anchor);win()}
+function win(){const t=W*36,e=$('win');e.style.left=V.scrollLeft/t*100+'%';e.style.width=Math.min(100,V.clientWidth/t*100)+'%'}
+function view(m){anchor=m;V.scrollLeft=(wx.get(m)-.45)*W}
+function reveal(m){const x=wx.get(m)*W;if(x<V.scrollLeft)V.scrollLeft=x-W*.5;else if(x+W>V.scrollLeft+V.clientWidth)V.scrollLeft=x+W*1.5-V.clientWidth}
+V.addEventListener('scroll',win,{passive:true});
+$('dn').onclick=()=>V.scrollLeft-=W*7;$('up').onclick=()=>V.scrollLeft+=W*7;
+const drag=e=>{const r=$('map').getBoundingClientRect();V.scrollLeft=(e.clientX-r.left)/r.width*W*36-V.clientWidth/2};
+$('map').addEventListener('pointerdown',e=>{$('map').setPointerCapture(e.pointerId);drag(e)});
+$('map').addEventListener('pointermove',e=>{if($('map').hasPointerCapture(e.pointerId))drag(e)});
+
+/* ---------- MIDI ---------- */
+let access;
+function midiMsg(e){const [st,n,v]=e.data,c=st&0xf0;if(c===0x90&&v>0)down(n,'midi',v/127);else if(c===0x80||c===0x90)up(n,'midi')}
+function midiScan(){
+  const ins=[...access.inputs.values()].filter(i=>i.state==='connected'&&!/midi through/i.test(i.name||''));
+  ins.forEach(i=>i.onmidimessage=midiMsg);
+  $('midi').classList.toggle('on',ins.length>0);$('midi').textContent=ins.length?'Connected':'No keyboard';
+  $('midihelp').textContent=ins.length?'Connected to '+ins.map(i=>i.name||'MIDI keyboard').join(', ')+'.':'MIDI is allowed, but no keyboard was found. Check the cable and that the keyboard is switched on. It connects by itself once found.';
+  if(!ins.length)for(const m of[...held.keys()])up(m,'midi');
+}
+async function connect(quiet){
+  if(access){midiScan();if(!quiet)$('set').showModal();return}
+  if(!navigator.requestMIDIAccess){$('midi').textContent='Touch only';$('midihelp').textContent=isSecureContext?'This browser does not support MIDI keyboards. Use Chrome on Android, or Chrome or Edge on a computer.':'MIDI needs a secure address. Open the app from its https:// link.';if(!quiet)$('set').showModal();return}
+  try{access=await navigator.requestMIDIAccess();access.onstatechange=midiScan;midiScan();if(!quiet&&!$('midi').classList.contains('on'))$('set').showModal()}
+  catch(e){$('midi').textContent='MIDI blocked';$('midihelp').textContent='The browser did not allow MIDI here. Open the app at its own https:// address, tap the icon beside the address, allow MIDI devices, then reload.';if(!quiet)$('set').showModal()}
+}
+$('midihelp').textContent='Not connected yet. Close this window and tap Connect.';
+$('midi').onclick=()=>connect(false);
+if(!navigator.requestMIDIAccess)connect(true);
+else if(navigator.permissions)navigator.permissions.query({name:'midi'}).then(p=>{if(p.state==='granted')connect(true)}).catch(()=>{});
+
+/* ---------- controls ---------- */
+function ui(){
+  const t=S.tab,read=t==='read',prog=t==='prog';
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  $('play').style.display=prog?'none':'';if(!prog&&!matchMedia('(max-height:480px) and (orientation:landscape)').matches){$('play').style.display='flex'}
+  $('prog').hidden=!prog;$('mode').hidden=read;$('pick').hidden=read;$('level').hidden=!read||S.beg;$('accWrap').hidden=!read||S.beg;
+  $('hand').hidden=read&&!S.beg&&S.level==='3';
+  for(const k of['mode','hand'])$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[k]));
+  $('beg').checked=S.beg;$('acc').checked=S.acc;$('level').value=S.level;$('snd').value=S.snd;
+  if(!read&&!prog){const p=pool();if(!p.includes(S.pick[t]))S.pick[t]='mix';
+    $('pick').innerHTML=`<option value="mix">Random mix</option>`+p.map(k=>`<option value="${k}">${long(...k.split(':'))}</option>`).join('');$('pick').value=S.pick[t]}
+  if(prog)progress();
+}
+function go(){save();ui();size();ask()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;if(S.tab==='prog'){clearTimeout(timer);clearTimeout(badTimer)}go()});
+for(const k of['mode','hand'])$(k).onclick=e=>{const b=e.target.closest('button');if(b){S[k]=b.dataset.v;keep()}};
+// Changing hand or mode stays on the same scale or chord.
+function keep(){save();ui();const q=Q;if(q&&q.t!=='read'&&S.pick[q.t]==='mix'){const old=S.pick[q.t];S.pick[q.t]=q.r+':'+q.q;ask();S.pick[q.t]=old}else ask()}
+$('pick').onchange=e=>{S.pick[S.tab]=e.target.value;go()};
+$('level').onchange=e=>{S.level=e.target.value;go()};
+$('acc').onchange=e=>{S.acc=e.target.checked;go()};
+$('beg').onchange=e=>{S.beg=e.target.checked;go()};
+$('snd').onchange=e=>{S.snd=e.target.value;save()};
+$('hint').onclick=hint;$('next').onclick=ask;
+$('gear').onclick=()=>$('set').showModal();$('close').onclick=()=>$('set').close();
+$('set').addEventListener('close',()=>{$('wipe').textContent='Erase progress';sure=false});
+let sure=false;
+$('wipe').onclick=()=>{if(!sure){sure=true;$('wipe').textContent='Tap again to erase everything';return}
+  sure=false;Object.assign(S,{items:{},notes:{},streak:0,best:0,rounds:0});save();$('wipe').textContent='Progress erased';ui()};
+
+/* ---------- progress ---------- */
+function progress(){
+  const all=['maj','min'].flatMap(q=>Object.keys(KEYS[q]).map(r=>[r,q]));
+  const run=(t,r,q,h)=>Math.min(3,S.items[`${t}:${r}:${q}:${h}`]?.run||0);
+  const dot=n=>'●'.repeat(n)+'○'.repeat(3-n);
+  const learned=['scale','chord'].reduce((s,t)=>s+all.reduce((a,[r,q])=>a+(run(t,r,q,'L')===3)+(run(t,r,q,'R')===3),0),0);
+  const grid=t=>`<div class="cells">`+all.map(([r,q])=>{const L=run(t,r,q,'L'),R=run(t,r,q,'R');
+    return `<button data-go="${t}|${r}:${q}" class="${L+R===6?'full':''}" aria-label="Practise ${long(r,q)} ${t}. Left ${L} of 3, right ${R} of 3"><strong>${short(r,q)}</strong><span>Left <span class="dots" style="display:inline">${dot(L)}</span></span><span>Right <span class="dots" style="display:inline">${dot(R)}</span></span></button>`}).join('')+`</div>`;
+  const ns=Object.entries(S.notes).filter(([,v])=>v&&v.n),n=ns.reduce((a,[,v])=>a+v.n,0),ok=ns.reduce((a,[,v])=>a+v.ok,0);
+  const weak=ns.filter(([,v])=>v.ok<v.n).sort((a,b)=>a[1].ok/a[1].n-b[1].ok/b[1].n).slice(0,5).map(([k,v])=>`${k} (${v.ok} of ${v.n})`);
+  $('prog').innerHTML=(canSave?'':'<p><b>This browser is blocking saved data, so progress will be lost when you close the page.</b></p>')+
+  `<div class="sum"><div><b>${learned}</b><span>of 96 learned</span></div><div><b>${S.rounds}</b><span>quiz rounds</span></div><div><b>${S.best}</b><span>best streak</span></div></div>
+  <h2>Scales</h2><p>Each clean quiz round adds a dot. Three in a row and it’s learned; a mistake or hint starts it again. Tap one to practise it.</p>${grid('scale')}
+  <h2>Chords</h2><p>Capital letter alone is major; a small m means minor.</p>${grid('chord')}
+  <h2>Note reading</h2><p>${n?`${ok} of ${n} right first time.${weak.length?' Needs work: '+weak.join(', ')+'.':''}`:'Nothing yet. Open Read notes to start.'}</p>`;
+}
+$('prog').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const [t,k]=b.dataset.go.split('|'),[r,q]=k.split(':');
+  if(!BEG[q].includes(r))S.beg=false;S.tab=t;S.pick[t]=k;S.mode='quiz';scrollTo(0,0);go()});
+
+const ro=new ResizeObserver(size);ro.observe(V);
+matchMedia('(max-height:480px) and (orientation:landscape)').addEventListener('change',ui);
+go();
+window.__piano={build,KEYS,sigOf,spell,nm,full,get Q(){return Q}};
+}
+</script>
+<!-- Music symbols (clefs, accidentals, noteheads) are outlines from this font:
+Copyright © 2026, Steinberg Media Technologies GmbH (http://www.steinberg.net/), with Reserved Font Name "Bravura".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
+
+
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting, or substituting -  in part or in whole -  any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.
+
+"Author" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder. This restriction only applies to the primary font name as presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version, except to acknowledge the contribution(s) of the Copyright Holder(s) and the Author(s) or with their explicit written permission.
+
+5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license. The requirement for fonts to remain under this license does not apply to any document created using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+-->
+</body>
+</html>
